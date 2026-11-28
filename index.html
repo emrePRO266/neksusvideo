@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Nexus Video</title>
+<meta name="theme-color" content="#0d0f1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -137,6 +140,7 @@ main{margin:var(--top) 0 0 var(--side);padding:24px}
   <a href="#/upload" data-r="upload">⬆️ Video Yükle</a>
   <a href="#/mine" data-r="mine">📁 Videolarım</a>
   <a href="#/liked" data-r="liked">👍 Beğendiklerim</a>
+  <a href="#" id="installBtn" style="display:none">📲 Uygulamayı Yükle</a>
 </nav>
 
 <main id="app"></main>
@@ -150,9 +154,32 @@ main{margin:var(--top) 0 0 var(--side);padding:24px}
 // Buraya SADECE publishable key (sb_publishable_...) konur. Secret / service_role anahtarını ASLA koyma.
 const CFG = {
   url: 'https://widtbttnxpbpmwedbdlt.supabase.co',
-  key: 'sb_publishable_FsCR9Wb_-vQKGBWl-3CwTg_wjPtZWwk',   // Publishable key (eski adıyla anon key de çalışır)
+  key: 'sb_publishable_FsCR9Wb_-vQKGBWl-3CwTg_wjPtZWwk',   // Publishable key
   maxMB: 50   // Supabase ücretsiz planda dosya başına üst sınır 50 MB
 };
+
+// ---------- tek dosya PWA: manifest ve ikonlar çalışma anında üretilir ----------
+(function pwa() {
+  try {
+    if (!/^https?:$/.test(location.protocol)) return;
+    const mk = S => {
+      const c = document.createElement('canvas'); c.width = c.height = S;
+      const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, S, S); x.fillStyle = '#fff';
+      const x0 = .31 * S, x1 = .69 * S, y0 = .28 * S, y1 = .72 * S, w = .09 * S;
+      x.fillRect(x0, y0, w, y1 - y0); x.fillRect(x1 - w, y0, w, y1 - y0);
+      x.beginPath(); x.moveTo(x0, y0); x.lineTo(x0 + w * 1.15, y0); x.lineTo(x1, y1); x.lineTo(x1 - w * 1.15, y1); x.closePath(); x.fill();
+      return c.toDataURL('image/png');
+    };
+    const i192 = mk(192), i512 = mk(512);
+    const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+    const man = { name: 'Nexus Video', short_name: 'Nexus', description: 'Video paylaşım platformu', id: base, start_url: base, scope: base,
+      display: 'standalone', background_color: '#000000', theme_color: '#0d0f1c', lang: 'tr',
+      icons: [{ src: i192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' }, { src: i512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }] };
+    const add = (rel, href) => { const l = document.createElement('link'); l.rel = rel; l.href = href; document.head.append(l); };
+    add('manifest', URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/manifest+json' })));
+    add('icon', i192); add('apple-touch-icon', i192);
+  } catch (e) { console.warn('PWA hazırlanamadı', e); }
+})();
 
 // Montaj Stüdyosu: kırpma, yazı, ses seviyesi, müzik. Tamamen tarayıcıda çalışır.
 // Yöntem: video canvas'a çizilir (yazılar üstüne), ses WebAudio ile karıştırılır, MediaRecorder ile .webm kaydedilir.
@@ -599,6 +626,15 @@ $('#searchForm').onsubmit = e => { e.preventDefault(); const q = $('#q').value.t
 $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
 addEventListener('hashchange', route);
 
+// ---------- uygulama olarak yükleme (PWA) ----------
+let installEv = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('#installBtn').style.display = ''; });
+addEventListener('appinstalled', () => { installEv = null; $('#installBtn').style.display = 'none'; toast('Nexus Video yüklendi 🎉'); });
+$('#installBtn').onclick = async e => {
+  e.preventDefault(); if (!installEv) return;
+  installEv.prompt(); await installEv.userChoice; installEv = null; $('#installBtn').style.display = 'none';
+};
+
 (async function boot() {
   if (CFG.url.includes('PROJE-ID') || CFG.key.includes('XXXXXXXX')) return hideLoader(), app.innerHTML = '<p class="empty">index.html içindeki CFG bölümüne Supabase URL ve Publishable key değerini gir.</p>';
   try {
@@ -611,4 +647,4 @@ addEventListener('hashchange', route);
 })();
 </script>
 </body>
-</html>o
+</html>
