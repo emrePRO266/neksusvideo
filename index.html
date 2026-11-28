@@ -138,13 +138,13 @@ main{margin:var(--top) 0 0 var(--side);padding:24px}
 <div id="modal"></div>
 <div id="toast" role="status"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
 <script>
 // Supabase > Project Settings > API sayfasından al.
-// Buraya SADECE "anon / publishable" anahtarı konur. service_role anahtarını ASLA koyma.
+// Buraya SADECE publishable key (sb_publishable_...) konur. Secret / service_role anahtarını ASLA koyma.
 const CFG = {
   url: 'https://widtbttnxpbpmwedbdlt.supabase.co',
-  key: 'sb_publishable_FsCR9Wb_-vQKGBWl-3CwTg_wjPtZWwk',
+  key: 'sb_publishable_FsCR9Wb_-vQKGBWl-3CwTg_wjPtZWwk',   // Publishable key (eski adıyla anon key de çalışır)
   maxMB: 50   // Supabase ücretsiz planda dosya başına üst sınır 50 MB
 };
 
@@ -340,15 +340,19 @@ function askName(first) {
   return new Promise(res => {
     modal(`<h2>${first ? 'Hoş geldin 👋' : 'Kullanıcı adını değiştir'}</h2>
       <p class="hint">${first ? 'Videolarda ve yorumlarda görünecek bir ad seç. Tarayıcın seni sonraki ziyaretlerde hatırlar.' : '3–20 karakter, boşluksuz.'}</p>
-      <input id="nm" maxlength="20" autocomplete="off" value="${first ? '' : esc(me.username)}">
+      <form id="nf" style="display:grid;gap:12px" autocomplete="off">
+      <input id="nm" name="username" type="text" maxlength="20" spellcheck="false" autocapitalize="off" placeholder="Kullanıcı adı" value="${first ? '' : esc(me.username)}">
       <p id="er" class="err"></p>
-      <div class="row">${first ? '' : '<button class="ghost" id="no">İptal</button>'}<button id="go">Kaydet</button></div>`);
-    const nm = $('#nm'); nm.focus();
+      <div class="row">${first ? '' : '<button type="button" class="ghost" id="no">İptal</button>'}<button type="submit" id="go">Kaydet</button></div></form>`);
+    const nm = $('#nm'); setTimeout(() => { nm.focus(); nm.select(); }, 60);
     if (!first) $('#no').onclick = () => { closeModal(); res(); };
+    let busy = false;
     const save = async () => {
+      if (busy) return;
       const name = nm.value.trim();
       if (!NAME_RE.test(name)) return $('#er').textContent = 'Ad 3–20 karakter olmalı; boşluk ve < > & " \' içeremez.';
-      $('#go').disabled = true;
+      busy = true; $('#go').disabled = true; $('#er').textContent = '';
+      try {
       let error;
       if (first) {
         let { data: { session } } = await sb.auth.getSession();
@@ -368,9 +372,10 @@ function askName(first) {
         $('#go').disabled = false; return;
       }
       closeModal(); renderUser(); res();
+      } catch (err) { $('#er').textContent = 'Hata: ' + (err.message || err); $('#go').disabled = false; }
+      finally { busy = false; }
     };
-    $('#go').onclick = save;
-    nm.onkeydown = e => e.key === 'Enter' && save();
+    $('#nf').onsubmit = e => { e.preventDefault(); save(); };
   });
 }
 function renderUser() { $('#userBtn').textContent = '👤 ' + me.username; }
@@ -581,11 +586,13 @@ $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
 addEventListener('hashchange', route);
 
 (async function boot() {
-  if (CFG.url.includes('PROJE-ID')) return app.innerHTML = '<p class="empty">config.js dosyasına Supabase URL ve anon anahtarını gir.</p>';
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) { const { data } = await sb.from('profiles').select('id,username').eq('id', session.user.id).maybeSingle(); if (data) me = data; }
-  if (!me) await askName(true);
-  renderUser(); route();
+  if (CFG.url.includes('PROJE-ID') || CFG.key.includes('XXXXXXXX')) return app.innerHTML = '<p class="empty">index.html içindeki CFG bölümüne Supabase URL ve Publishable key değerini gir.</p>';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { const { data } = await sb.from('profiles').select('id,username').eq('id', session.user.id).maybeSingle(); if (data) me = data; }
+    if (!me) await askName(true);
+    renderUser(); route();
+  } catch (err) { app.innerHTML = '<p class="empty">Başlatılamadı: ' + esc(err.message || err) + '</p>'; }
 })();
 </script>
 </body>
